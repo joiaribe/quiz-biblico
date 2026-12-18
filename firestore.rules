@@ -1,0 +1,22 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /rooms/{pin} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && request.resource.data.hostId == request.auth.uid;
+      allow update, delete: if request.auth != null && resource.data.hostId == request.auth.uid;
+
+      match /players/{uid} {
+        allow read: if request.auth != null;
+        allow create: if request.auth != null && request.auth.uid == uid
+          && get(/databases/$(database)/documents/rooms/$(pin)).data.status == 'lobby'
+          && request.resource.data.score == 0;
+        allow update: if request.auth != null && (
+          get(/databases/$(database)/documents/rooms/$(pin)).data.hostId == request.auth.uid
+          || (request.auth.uid == uid
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answer'])));
+        allow delete: if request.auth != null && request.auth.uid == uid;
+      }
+    }
+  }
+}
